@@ -17,10 +17,7 @@ export function searchCatalog<T extends SearchableProduct>(products: T[], query:
     const field = normalizeSearch([product.name,product.brand,product.category,product.description,...product.specs,...product.tags].join(' '));
     const compact = field.replaceAll(' ', '');
     const matches = terms.every(term => field.includes(term) || compact.includes(term));
-    // A term naming the product's own category ("laptop" -> Laptops) ranks it above accessories that only mention it.
-    const category = normalizeSearch(product.category);
-    const categoryHit = terms.some(term => term.length > 2 && (category.startsWith(term) || term.startsWith(category.replace(/s$/, ''))));
-    const score = terms.reduce((s, term) => s + (name.includes(term) ? 3 : field.includes(term) ? 1 : 0), 0) + (categoryHit ? 6 : 0);
+    const score = terms.reduce((s, term) => s + (name.includes(term) ? 3 : field.includes(term) ? 1 : 0), 0);
     return { product, matches, score };
   }).filter(({ product, matches }) => matches && product.price >= min && product.price <= max)
     .sort((a,b) => b.score-a.score).map(({product}) => product);

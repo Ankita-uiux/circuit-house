@@ -3,9 +3,8 @@ import { DEFAULT_STORE, deliveryEstimate, hashNumber } from "./store-services";
 
 /**
  * Store details every product card, options sheet and product page needs.
- * Ratings, review counts, colours and MRP come from the product dataset, or
- * from a web lookup (see product-enrichment.ts), and are left empty when
- * nothing real was found.
+ * Ratings, review counts, colours and MRP come from a web lookup (see
+ * product-enrichment.ts) and are left empty when nothing real was found.
  * Stock, pickup, delivery and offers are demo store data for the prototype.
  */
 
@@ -76,14 +75,10 @@ export function withStoreDetails<T extends CatalogProduct>(product: T, enrichmen
   const lowStock = seed % 5 === 0;
   const count = lowStock ? 2 + (seed % 5) : null;
   const delivery = deliveryEstimate(pin);
-  const rawRating = enrichment?.rating ?? product.datasetRating;
-  const rawReviews = enrichment?.reviewCount ?? product.datasetReviews;
-  const rating = typeof rawRating === "number" && rawRating >= 1 && rawRating <= 5 ? Math.round(rawRating * 10) / 10 : null;
-  const reviewCount = typeof rawReviews === "number" && rawReviews > 0 ? Math.round(rawReviews) : null;
-  // A list price from the dataset is the recorded MRP; a web-found one must be within 2x to be trusted.
-  const mrp = typeof enrichment?.mrp === "number" && enrichment.mrp > product.price && enrichment.mrp < product.price * 2 ? Math.round(enrichment.mrp)
-    : typeof product.listPrice === "number" && product.listPrice > product.price ? Math.round(product.listPrice) : null;
-  const colourNames = [...new Set([...(enrichment?.colours ?? []), ...(product.colourNames ?? [])].map((name) => name.trim()).filter(Boolean))].slice(0, 6);
+  const rating = typeof enrichment?.rating === "number" && enrichment.rating >= 1 && enrichment.rating <= 5 ? Math.round(enrichment.rating * 10) / 10 : null;
+  const reviewCount = typeof enrichment?.reviewCount === "number" && enrichment.reviewCount > 0 ? Math.round(enrichment.reviewCount) : null;
+  const mrp = typeof enrichment?.mrp === "number" && enrichment.mrp > product.price && enrichment.mrp < product.price * 2 ? Math.round(enrichment.mrp) : null;
+  const colourNames = [...new Set((enrichment?.colours ?? []).map((name) => name.trim()).filter(Boolean))].slice(0, 6);
   const extraImages = (enrichment?.images ?? []).filter((url) => url && url !== product.image);
   const images = [product.image, ...extraImages].filter((url): url is string => !!url);
   let badge = product.badge;

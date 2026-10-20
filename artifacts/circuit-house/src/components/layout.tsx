@@ -108,7 +108,7 @@ export function SiteFooter({ onCategory }: { onCategory?: (category: string) => 
         </div>
         <div>
           <h3>About this store</h3>
-          <p>Products, prices and ratings come from 2023 Indian listings, so prices may have changed. Stock, pickup, delivery, offers and orders are demo data: nothing is charged or shipped.</p>
+          <p>Prices are reference prices checked in October 2026. Stock, pickup, delivery, offers and orders are demo data: nothing is charged or shipped.</p>
         </div>
       </div>
       <div className="cx-footer-base">© 2026 Circuit House · Class project. Not affiliated with any brand or retailer shown.</div>

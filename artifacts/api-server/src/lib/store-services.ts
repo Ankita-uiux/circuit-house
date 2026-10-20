@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { pool } from "@workspace/db";
-import { catalog } from "../data/catalog";
 
 /**
  * Demo store services for the class prototype: delivery estimates by PIN code,
@@ -80,19 +79,10 @@ export type DemoOrder = {
   returnId?: string | null;
 };
 
-// Demo orders use real products from the catalog (the most-reviewed laptop, earbuds and phone).
-const pick = (test: (product: (typeof catalog)[number]) => boolean) => {
-  const product = catalog.find(test) ?? catalog[0];
-  return { id: product.id, name: product.name, quantity: 1, price: product.price };
-};
-const ORDER_LAPTOP = pick((product) => product.category === "Laptops");
-const ORDER_EARBUDS = pick((product) => product.category === "Audio" && product.tags.includes("earbuds"));
-const ORDER_PHONE = pick((product) => product.category === "Phones");
-
 const SAMPLE_ORDERS: DemoOrder[] = [
-  { id: "CH-240117", status: "Shipped", placedAt: addDays(-2).toISOString(), items: [ORDER_LAPTOP], total: ORDER_LAPTOP.price, pin: "560034", payment: "UPI", delivery: `Arrives by ${dateFormat.format(addDays(1))}` },
-  { id: "CH-240118", status: "Delivered", placedAt: addDays(-9).toISOString(), items: [ORDER_EARBUDS], total: ORDER_EARBUDS.price, pin: "411001", payment: "Card", delivery: `Delivered on ${dateFormat.format(addDays(-6))}` },
-  { id: "CH-240119", status: "Out for delivery", placedAt: addDays(-1).toISOString(), items: [ORDER_PHONE], total: ORDER_PHONE.price, pin: "110001", payment: "EMI", delivery: "Arriving today by 9 pm" },
+  { id: "CH-240117", status: "Shipped", placedAt: addDays(-2).toISOString(), items: [{ id: "macbook-neo", name: "MacBook Neo", quantity: 1, price: 69900 }], total: 69900, pin: "560034", payment: "UPI", delivery: `Arrives by ${dateFormat.format(addDays(1))}` },
+  { id: "CH-240118", status: "Delivered", placedAt: addDays(-9).toISOString(), items: [{ id: "airpods-pro-3", name: "AirPods Pro 3", quantity: 1, price: 27900 }], total: 27900, pin: "411001", payment: "Card", delivery: `Delivered on ${dateFormat.format(addDays(-6))}` },
+  { id: "CH-240119", status: "Out for delivery", placedAt: addDays(-1).toISOString(), items: [{ id: "iphone-17", name: "iPhone 17", quantity: 1, price: 89900 }], total: 89900, pin: "110001", payment: "EMI", delivery: "Arriving today by 9 pm" },
 ];
 
 export const ORDER_ID = /\bCH-?\d{6}\b/i;

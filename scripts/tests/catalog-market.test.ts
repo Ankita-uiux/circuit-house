@@ -13,28 +13,23 @@ const evidence: MarketResult = {status:'used',checkedAt:'2026-10-13T10:00:00Z',s
 const candidate = { name:'Sony Alpha ILCE-7M4M',brand:'Sony',category:'Cameras',priceInr:183990,priceQuote:'₹1,83,990',sourceIndex:1,specs:['33MP full-frame camera'],description:'Camera lens kit listed by Sony Center India.' };
 const root = resolve(import.meta.dirname,'../..');
 
-test('dataset catalog has unique IDs, positive INR prices, store categories, real ratings and photo links',()=>{
-  assert.ok(catalog.length>1500);
+test('expanded catalog has unique IDs, positive INR prices, source dates and real local photos',()=>{
+  assert.equal(catalog.length,114);
   assert.equal(new Set(catalog.map(p=>p.id)).size,catalog.length);
-  const categories=new Set(['Phones','Laptops','Tablets','Audio','Wearables','Accessories','Cameras','Gaming','TVs']);
   for(const product of catalog){
     assert.ok(product.price>0);
-    assert.ok(categories.has(product.category));
-    assert.ok(product.name.length>2 && product.brand.length>0);
-    if(product.datasetRating!=null) assert.ok(product.datasetRating>=3 && product.datasetRating<=5);
-    if(product.image) assert.ok(/^https:\/\//.test(product.image));
-    assert.ok(!/^amazon/i.test(product.brand),'no store-brand products');
+    assert.ok(product.priceSource.url.startsWith('https://'));
+    assert.ok(product.priceSource.asOf);
+    assert.ok(existsSync(resolve(root,'artifacts/circuit-house/public'+product.image)));
   }
-  for(const category of categories) assert.ok(catalog.some(p=>p.category===category),category);
 });
 
 test('model searches match spacing, multiple words, category terms and INR budgets',()=>{
-  const sample=catalog.find(p=>p.category==='Phones')!;
-  assert.ok(searchCatalog(catalog,sample.name).some(p=>p.id===sample.id));
-  const under=searchCatalog(catalog,'laptop under 50k');
+  assert.ok(searchCatalog(catalog,'DJI Osmo Pocket3').some(p=>p.name.includes('Pocket 3')));
+  const under=searchCatalog(catalog,'osmo camera under 50k');
   assert.ok(under.length>0);
-  assert.ok(under.every(p=>p.price<=50000));
-  assert.ok(under.slice(0,10).every(p=>p.category==='Laptops'),'real laptops first, then items that mention laptops');
+  assert.ok(under.every(p=>p.price<=50000&&p.category==='Cameras'));
+  assert.ok(searchCatalog(catalog,'Sony WH CH720N').some(p=>p.name==='Sony WH-CH720N'));
   assert.ok(searchCatalog(catalog,'tv above 1 lakh').every(p=>p.price>=100000));
   assert.equal(searchCatalog(catalog,'nonexistent test model').length,0);
 });

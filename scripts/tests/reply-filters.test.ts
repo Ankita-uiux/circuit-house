@@ -44,9 +44,7 @@ test('every product has the store fields, with at least two images', () => {
     const p = withStoreDetails(product, null);
     assert.ok(p.stock.label && p.pickup.label && p.delivery.label && p.offers.length > 0);
     if (p.image) assert.ok(p.images.length >= 2);
-    // Ratings shown are the real ones recorded in the dataset, never made up.
-    assert.equal(p.rating, product.datasetRating == null ? null : Math.round(product.datasetRating * 10) / 10);
-    if (p.mrp !== null) assert.ok(p.mrp > p.price);
+    assert.equal(p.rating, null, 'no rating without real data');
   }
 });
 
@@ -56,19 +54,4 @@ test('delivery and exchange demo services', () => {
   assert.ok(deliveryEstimate('799001').days >= 3);
   const e = exchangeEstimate('iPhone 13');
   assert.ok(e.low > 0 && e.high > e.low);
-});
-
-import { shortlistForModel } from '../../artifacts/api-server/src/lib/reply-filters';
-test('the model sees a short, varied, relevant list when hundreds of products fit', () => {
-  const state = { ...EMPTY_STATE, category: 'Audio' as const, budget_max: 5000, use_case: 'gym earbuds with noise cancellation' };
-  const fits = allowedProducts(state, catalog);
-  assert.ok(fits.length > 30);
-  const shortlist = shortlistForModel(state, fits);
-  assert.equal(shortlist.length, 30);
-  assert.ok(shortlist.every((p) => p.category === 'Audio' && p.price <= 5000));
-  const perBrand = new Map<string, number>();
-  for (const p of shortlist) perBrand.set(p.brand, (perBrand.get(p.brand) ?? 0) + 1);
-  assert.ok(Math.max(...perBrand.values()) <= 6, 'at most 6 per brand');
-  assert.ok(shortlist.slice(0, 10).some((p) => /earbuds|tws|true wireless/i.test(p.name) || p.tags.includes('earbuds')), 'relevant items first');
-  assert.deepEqual(shortlistForModel(state, fits.slice(0, 5)), fits.slice(0, 5), 'small lists pass through');
 });
