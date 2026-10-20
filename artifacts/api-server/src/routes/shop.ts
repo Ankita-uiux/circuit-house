@@ -17,7 +17,7 @@ import { lookupMarket, type MarketResult } from "../lib/market-search";
 import { marketProductFromEvidence, marketProductPhotos, type MarketProduct } from "../lib/market-products";
 import { withStoreDetails, type StoreProduct } from "../lib/product-extras";
 import { enrichmentFor } from "../lib/product-enrichment";
-import { allowedProducts, overBudgetBy, sanitizeReply } from "../lib/reply-filters";
+import { allowedProducts, shortlistForModel, overBudgetBy, sanitizeReply } from "../lib/reply-filters";
 import { isPin, storeServiceContext } from "../lib/store-services";
 import { isOfferQuestion, offerProducts, offerReply, lookupOffers, type OfferResearch } from "../lib/offers";
 
@@ -50,9 +50,17 @@ function storeProduct(product: CatalogProduct, pin: string | null = null): Store
   return withStoreDetails(withIcecatImage(product), enrichmentFor(product.id), pin);
 }
 
+// The full list without a PIN code is the same for everyone; build it once a minute.
+let productListCache: { at: number; body: unknown } | null = null;
 router.get("/shop/products", (req, res): void => {
   const pin = isPin(req.query.pin) ? req.query.pin : null;
-  res.json(ListProductsResponse.parse(catalog.map((product) => storeProduct(product, pin))));
+  if (!pin && productListCache && Date.now() - productListCache.at < 60_000) {
+    res.json(productListCache.body);
+    return;
+  }
+  const body = ListProductsResponse.parse(catalog.map((product) => storeProduct(product, pin)));
+  if (!pin) productListCache = { at: Date.now(), body };
+  res.json(body);
 });
 
 /** One product for its product page. Web-found products are looked up in the shopper's conversation. */
@@ -303,8 +311,9 @@ router.post("/shop/assistant/reply", async (req, res): Promise<void> => {
       .filter((product): product is StoreProduct => !!product);
     const isCompare = compareProducts.length >= 2;
 
+    // Web lookup is off: the catalog is the only source of products (set MARKET_LOOKUP=on to turn it back on).
     let market: MarketResult = noMarket;
-    if (!isService && !isCompare && update.intent === "shopping") {
+    if (process.env.MARKET_LOOKUP === "on" && !isService && !isCompare && update.intent === "shopping") {
       try {
         market = await lookupMarket(openai, message, history, catalog.map((product) => product.name));
       } catch (error) {
@@ -313,6 +322,8 @@ router.post("/shop/assistant/reply", async (req, res): Promise<void> => {
       }
     }
 
+    // The model sees a ranked shortlist; it may only recommend from what it saw.
+    allowedLocal = shortlistForModel(state, allowedLocal);
     const catalogForModel = allowedLocal.map(({ id, name, brand, category, price, description, specs, tags }) => ({
       id, name, brand, category, priceInr: price, description, specs, tags, overBudgetBy: overBudgetBy(state, price),
     }));

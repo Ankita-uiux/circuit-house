@@ -318,3 +318,7 @@
 .facilitator-new { flex: 0 0 auto; border: 1px solid #2d1d00; background: transparent; color: #2d1d00; border-radius: 999px; padding: 6px 12px; font: 700 12px var(--cx-font); cursor: pointer; }
 .facilitator-new.is-confirm { background: #b42318; border-color: #b42318; color: #fff; }
 @media (max-width: 640px) { .facilitator-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* "Show more" under the product grid */
+.cx-more { display: grid; justify-items: center; gap: 10px; margin: 26px 0 8px; }
+.cx-more p { margin: 0; color: var(--cx-muted); font-size: 13px; }

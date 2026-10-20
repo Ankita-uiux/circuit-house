@@ -163,6 +163,10 @@ function Home() {
     return fromUrl && (CATEGORY_ORDER as readonly string[]).includes(fromUrl) ? fromUrl : 'Everything';
   });
   const [sort, setSort] = useState('recommended');
+  // The catalog has thousands of products: show them a page at a time.
+  const PAGE = 48;
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => setShown(PAGE), [category, search, sort]);
   const chat = useChat();
   const catalogRef = useRef<HTMLElement>(null);
 
@@ -194,22 +198,27 @@ function Home() {
     return {
       laptops: products.filter((product) => product.category === 'Laptops').sort(byPrice),
       phones: products.filter((product) => product.category === 'Phones' && product.price < 30000).sort(byPrice),
-      audio: products.filter((product) => product.category === 'Audio').sort(byPrice),
-      tablets: products.filter((product) => product.category === 'Tablets' || product.category === 'Wearables').sort(byPrice),
+      // Catalog order is most-reviewed first, so these rows show popular picks.
+      audio: products.filter((product) => product.category === 'Audio').slice(0, 20),
+      tablets: products.filter((product) => product.category === 'Tablets' || product.category === 'Wearables').slice(0, 20),
     };
   }, [products]);
 
   const minIn = (list: Product[]) => (list.length ? Math.min(...list.map((product) => product.price)) : null);
-  const priceOf = (id: string) => products.find((product) => product.id === id)?.price;
   const fromText = (value: number | null | undefined) => (value ? formatPrice(value) : '');
   const laptopFrom = minIn(rows.laptops);
-  const phones20k = products.filter((product) => product.category === 'Phones' && product.price < 20000);
+  const phones20k = products.filter((product) => product.category === 'Phones' && product.price < 20000 && product.specs.includes('5G'));
   const phoneFrom = minIn(phones20k);
   const earbudsFrom = minIn(products.filter((product) => product.category === 'Audio' && product.tags.includes('earbuds')));
-  const neoPrice = priceOf('macbook-neo');
-  const loqPrice = priceOf('lenovo-loq-rtx5060');
-  const maxBattery = Math.max(0, ...phones20k.map((product) => Number(product.specs.join(' ').match(/(\d{4,5})mAh/)?.[1] ?? 0)));
-  const fine = '*Reference prices from Indian retailers, checked Oct 2026';
+  const specText = (product: Product) => product.specs.join(' ');
+  const laptops16 = rows.laptops.filter((product) => /\b16GB RAM\b/.test(specText(product)));
+  const gamingLaptops = rows.laptops.filter((product) => /\b(RTX|GTX)\b/i.test(specText(product)));
+  const ancFrom = minIn(products.filter((product) => product.category === 'Audio' && product.specs.includes('Noise cancellation')));
+  const maxBattery = Math.max(0, ...phones20k.map((product) => Number(specText(product).match(/(\d{4,5})mAh/)?.[1] ?? 0)));
+  const has120Hz = phones20k.some((product) => /120Hz/.test(specText(product)));
+  // A real laptop under ₹80,000 for the "Ask Circuit" banner example (16GB RAM if we have one).
+  const bannerLaptop = [...laptops16, ...rows.laptops].find((product) => product.price <= 80000);
+  const fine = '*Reference prices from 2023 Indian listings; they may have changed';
 
   const slides: Slide[] = [
     {
@@ -229,17 +238,17 @@ function Home() {
       title: <>Laptops for<br />every course</>,
       text: 'Coding, design or video editing: pick by what you’ll actually do on it.',
       chips: [
-        laptopFrom ? `16GB RAM from ${fromText(laptopFrom)}*` : '',
-        neoPrice ? `MacBook Neo ${fromText(neoPrice)}*` : '',
-        loqPrice ? `RTX 5060 gaming ${fromText(loqPrice)}*` : '',
+        laptopFrom ? `From ${fromText(laptopFrom)}*` : '',
+        minIn(laptops16) ? `16GB RAM from ${fromText(minIn(laptops16))}*` : '',
+        minIn(gamingLaptops) ? `Gaming laptops from ${fromText(minIn(gamingLaptops))}*` : '',
       ].filter(Boolean),
       cta: 'Shop laptops', action: () => showCategory('Laptops'), art: <LaptopArt />, finePrint: fine,
     },
     {
       id: 'phones', tone: 'violet', kicker: 'Smart buys',
       title: <>5G phones<br />under ₹20,000</>,
-      text: 'Samsung, POCO, iQOO, Motorola and more, all with 5000mAh or bigger batteries.',
-      chips: [phoneFrom ? `From ${fromText(phoneFrom)}*` : '', maxBattery ? `Up to ${maxBattery.toLocaleString('en-IN')}mAh battery` : '', '120Hz screens available'].filter(Boolean),
+      text: 'Samsung, Redmi, realme, iQOO and more, with real ratings from buyers.',
+      chips: [phoneFrom ? `From ${fromText(phoneFrom)}*` : '', maxBattery ? `Up to ${maxBattery.toLocaleString('en-IN')}mAh battery` : '', has120Hz ? '120Hz screens available' : ''].filter(Boolean),
       cta: 'See phones', action: () => goToRow('phones'), art: <PhonesArt />, finePrint: fine,
       photo: {
         src: 'https://images.unsplash.com/photo-1598965402089-897ce52e8355?auto=format&fit=crop&w=1400&q=80',
@@ -253,7 +262,7 @@ function Home() {
       text: 'Tell it what you’ll use it for and your budget. It suggests options from our catalog and explains the trade-offs.',
       chips: ['No upsell', 'Plain-language answers', 'Only products we stock'],
       cta: 'Ask Circuit', action: () => chat.setOpen(true),
-      art: <ChatArt productName="MacBook Neo" price={fromText(neoPrice) || '₹69,900'} />,
+      art: bannerLaptop ? <ChatArt productName={bannerLaptop.name} price={fromText(bannerLaptop.price)} /> : undefined,
     },
   ];
 
@@ -280,11 +289,11 @@ function Home() {
 
         {productsQuery.isSuccess && (
           <>
-            <ProductRow id="laptops" title="Laptops for college" subtitle="Sorted by price, from budget Windows to MacBook Pro." products={rows.laptops} onAdd={add} onViewAll={() => showCategory('Laptops')} />
-            <ProductRow id="phones" title="Phones under ₹30,000" subtitle="Big batteries and AMOLED screens for less." products={rows.phones} onAdd={add} onViewAll={() => showCategory('Phones')} />
-            <ProductRow id="audio" title="Earbuds, headphones and speakers" subtitle="Noise cancellation from ₹1,199." products={rows.audio} onAdd={add} onViewAll={() => showCategory('Audio')} />
+            <ProductRow id="laptops" title="Laptops for college" subtitle="Sorted by price, from budget picks up." products={rows.laptops.slice(0, 20)} onAdd={add} onViewAll={() => showCategory('Laptops')} />
+            <ProductRow id="phones" title="Phones under ₹30,000" subtitle="Big batteries and good cameras for less." products={rows.phones.slice(0, 20)} onAdd={add} onViewAll={() => showCategory('Phones')} />
+            <ProductRow id="audio" title="Earbuds, headphones and speakers" subtitle={ancFrom ? `Our most-reviewed picks. Noise cancellation from ${fromText(ancFrom)}.` : 'Our most-reviewed picks.'} products={rows.audio} onAdd={add} onViewAll={() => showCategory('Audio')} />
             <ProductRow id="tablets" title="Tablets and smartwatches" subtitle="For notes, classes and staying on track." products={rows.tablets} onAdd={add} />
-            <ProductRow id="cameras" title="Cameras for creators" subtitle="Osmo, Insta360 and Sony, with exact kit variants." products={products.filter(product => product.category === 'Cameras')} onAdd={add} onViewAll={() => showCategory('Cameras')} />
+            <ProductRow id="cameras" title="Cameras for creators" subtitle="Instant, action and DSLR cameras." products={products.filter(product => product.category === 'Cameras').slice(0, 20)} onAdd={add} onViewAll={() => showCategory('Cameras')} />
           </>
         )}
 
@@ -315,10 +324,16 @@ function Home() {
           ) : products.length === 0 ? (
             <div className="cx-empty"><strong>No products yet.</strong><p>Please check back soon.</p></div>
           ) : visibleProducts.length === 0 ? (
-            <div className="cx-empty"><strong>Can’t see it here?</strong><p>Ask Circuit. It can find the exact model for you, or try a different model or budget.</p><button type="button" className="cx-chip active" onClick={askAboutSearch}>Ask Circuit to find it</button><button type="button" className="cx-chip" onClick={() => { setSearch(''); setCategory('Everything'); }} data-testid="button-reset-filters">Clear filters</button></div>
+            <div className="cx-empty"><strong>Can’t see it here?</strong><p>Ask Circuit. It can suggest the closest match from our catalog, or try a different model or budget.</p><button type="button" className="cx-chip active" onClick={askAboutSearch}>Ask Circuit to find it</button><button type="button" className="cx-chip" onClick={() => { setSearch(''); setCategory('Everything'); }} data-testid="button-reset-filters">Clear filters</button></div>
           ) : (
             <div className="cx-grid">
-              {visibleProducts.map((product) => <StoreProductCard key={product.id} product={product} onAdd={() => add(product)} />)}
+              {visibleProducts.slice(0, shown).map((product) => <StoreProductCard key={product.id} product={product} onAdd={() => add(product)} />)}
+            </div>
+          )}
+          {productsQuery.isSuccess && visibleProducts.length > shown && (
+            <div className="cx-more">
+              <p>Showing {shown.toLocaleString('en-IN')} of {visibleProducts.length.toLocaleString('en-IN')}</p>
+              <button type="button" className="ch-btn ch-btn-secondary" onClick={() => setShown((value) => value + PAGE)} data-testid="button-show-more">Show more</button>
             </div>
           )}
         </section>

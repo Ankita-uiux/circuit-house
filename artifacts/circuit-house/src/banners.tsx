@@ -168,7 +168,7 @@ export function ChatArt({ productName, price }: { productName: string; price: st
       <div className="cx-chat-art-head"><span className="cx-chat-art-dot" /> Ask Circuit</div>
       <div className="cx-chat-art-user">Laptop for Figma under ₹80,000?</div>
       <div className="cx-chat-art-bot">
-        I'd start with the <b>{productName}</b> at {price}. It's light and handles Figma and assignments well.
+        I'd start with the <b>{productName}</b> at {price}. It handles Figma and assignments well.
       </div>
       <div className="cx-chat-art-pick">
         <span>{productName}<small>{price}</small></span>
