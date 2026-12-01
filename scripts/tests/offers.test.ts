@@ -44,7 +44,7 @@ test('lookup uses official search, redacts raw chat data, validates evidence and
   let searches = 0;
   let input = '';
   const mock = {
-    provider: 'gemini', model: 'gemini-2.5-flash', client: { models: { generateContent: async (request: { contents: unknown; config: { tools?: unknown[] } }) => {
+    provider: 'gemini', model: 'gemini-3.8-flash', client: { models: { generateContent: async (request: { contents: unknown; config: { tools?: unknown[] } }) => {
       if (request.config.tools) {
         searches++; input = String(request.contents);
         return { text: 'Official issuer evidence', candidates: [{ groundingMetadata: { groundingChunks: [{ web: { uri: url } }] } }] };
@@ -60,6 +60,6 @@ test('lookup uses official search, redacts raw chat data, validates evidence and
   assert.equal(searches, 1);
 });
 test('failed research returns unavailable, never an invented fallback benefit', async () => {
-  const mock = { provider: 'gemini', model: 'gemini-2.5-flash', client: { models: { generateContent: async () => { throw new Error('timeout'); } } } } as Parameters<typeof lookupOffers>[0];
+  const mock = { provider: 'gemini', model: 'gemini-3.8-flash', client: { models: { generateContent: async () => { throw new Error('timeout'); } } } } as Parameters<typeof lookupOffers>[0];
   assert.deepEqual(await lookupOffers(mock, 'Axis offers', product), { status: 'unavailable', checkedAt: null, benefits: [] });
 });

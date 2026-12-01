@@ -40,9 +40,9 @@ test('only HTTPS citations from real retailer/manufacturer hosts are accepted',(
 });
 
 test('market status requires grounded evidence and accepted citations',async()=>{
-  const noSources={provider:'gemini',model:'gemini-2.5-flash',client:{models:{generateContent:async()=>({text:'Unverified price',candidates:[]})}}};
+  const noSources={provider:'gemini',model:'gemini-3.8-flash',client:{models:{generateContent:async()=>({text:'Unverified price',candidates:[]})}}};
   assert.equal((await lookupMarket(noSources as Parameters<typeof lookupMarket>[0],'Osmo current price',[],[])).status,'unavailable');
-  const grounded={provider:'gemini',model:'gemini-2.5-flash',client:{models:{generateContent:async()=>({text:evidence.evidence,candidates:[{groundingMetadata:{groundingChunks:[{web:{title:source.title,uri:source.url}},{web:{title:source.title,uri:source.url}}]}}]})}}};
+  const grounded={provider:'gemini',model:'gemini-3.8-flash',client:{models:{generateContent:async()=>({text:evidence.evidence,candidates:[{groundingMetadata:{groundingChunks:[{web:{title:source.title,uri:source.url}},{web:{title:source.title,uri:source.url}}]}}]})}}};
   const result=await lookupMarket(grounded as Parameters<typeof lookupMarket>[0],'Osmo current price',[],[]);
   assert.equal(result.status,'used');assert.equal(result.sources.length,1);assert.ok(result.checkedAt);
 });
@@ -71,14 +71,14 @@ test('unsupported external products, invented prices and missing sources are rej
 test('web search uses Gemini grounding with a bounded timeout',async()=>{
   let seen:any;
   const client = {
-    provider: 'gemini', model: 'gemini-2.5-flash',
+    provider: 'gemini', model: 'gemini-3.8-flash',
     client: { models: { generateContent: async (input: any) => {
       seen = input;
       return { text: evidence.evidence, candidates: [{ groundingMetadata: { groundingChunks: [{ web: { title: source.title, uri: source.url } }] } }] };
     } } },
   };
   await lookupMarket(client as Parameters<typeof lookupMarket>[0],'Osmo current price',[],catalog.map(p=>p.name));
-  assert.equal(seen.model,'gemini-2.5-flash');
+  assert.equal(seen.model,'gemini-3.8-flash');
   assert.ok(seen.config.tools[0].googleSearch);assert.equal(seen.config.httpOptions.timeout,45000);
 });
 

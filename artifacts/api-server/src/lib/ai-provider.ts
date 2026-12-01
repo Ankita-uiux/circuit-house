@@ -17,7 +17,7 @@ function config() {
 
 export function createAIClient(): AIClient {
   const { provider, apiKey } = config();
-  if (provider === "gemini") return { provider, client: new GoogleGenAI({ apiKey }), model: process.env.AI_MODEL ?? "gemini-2.5-flash" };
+  if (provider === "gemini") return { provider, client: new GoogleGenAI({ apiKey }), model: process.env.AI_MODEL ?? "gemini-3.8-flash" };
   return { provider, apiKey, baseUrl: (process.env.AI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, ""), model: process.env.AI_MODEL ?? "gpt-4.1-mini" };
 }
 

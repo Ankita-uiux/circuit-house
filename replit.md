@@ -30,7 +30,7 @@ Environment variables (set in Render; set as Replit Secrets for dev):
 - `DATABASE_URL` (required) — Postgres.
 - `AI_PROVIDER` — `gemini` (default) or `openai-compatible`.
 - `AI_API_KEY` (required for new deployments) — the selected provider's API key. `GEMINI_API_KEY` and the previous `OPENAI_API_KEY` are accepted as temporary fallbacks for Gemini.
-- `AI_MODEL` (optional) — provider model; defaults to `gemini-2.5-flash` for Gemini and `gpt-4.1-mini` for compatible providers.
+- `AI_MODEL` (optional) — provider model; defaults to `gemini-3.8-flash` for Gemini and `gpt-4.1-mini` for compatible providers.
 - `AI_BASE_URL` (optional) — OpenAI-compatible API base URL; defaults to OpenAI's API URL.
 - `ADMIN_PASSWORD` — locks `/admin`. Without it the admin page is open.
 - Optional: `ICECAT_USERNAME`, `ICECAT_DISABLED=1`, `ICECAT_API_URL` (testing).
@@ -46,7 +46,7 @@ Environment variables (set in Render; set as Replit Secrets for dev):
 
 ## Stack
 
-pnpm workspaces · Node 24 · TypeScript 5.9 · Express 5 · PostgreSQL + Drizzle · Zod · Orval codegen · React 19 + Vite + wouter · esbuild · Gemini (`gemini-2.5-flash`) for the assistant.
+pnpm workspaces · Node 24 · TypeScript 5.9 · Express 5 · PostgreSQL + Drizzle · Zod · Orval codegen · React 19 + Vite + wouter · esbuild · Gemini (`gemini-3.8-flash`) for the assistant.
 
 ## Where things live
 
