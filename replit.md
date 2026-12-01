@@ -28,7 +28,10 @@ A demo Indian electronics store (class project) with **Ask Circuit**, an AI shop
 
 Environment variables (set in Render; set as Replit Secrets for dev):
 - `DATABASE_URL` (required) — Postgres.
-- `OPENAI_API_KEY` (required for chat) — the owner's key; every chat costs money, so a monthly limit is set on OpenAI.
+- `AI_PROVIDER` — `gemini` (default) or `openai-compatible`.
+- `AI_API_KEY` (required for new deployments) — the selected provider's API key. `GEMINI_API_KEY` and the previous `OPENAI_API_KEY` are accepted as temporary fallbacks for Gemini.
+- `AI_MODEL` (optional) — provider model; defaults to `gemini-2.5-flash` for Gemini and `gpt-4.1-mini` for compatible providers.
+- `AI_BASE_URL` (optional) — OpenAI-compatible API base URL; defaults to OpenAI's API URL.
 - `ADMIN_PASSWORD` — locks `/admin`. Without it the admin page is open.
 - Optional: `ICECAT_USERNAME`, `ICECAT_DISABLED=1`, `ICECAT_API_URL` (testing).
 
@@ -43,7 +46,7 @@ Environment variables (set in Render; set as Replit Secrets for dev):
 
 ## Stack
 
-pnpm workspaces · Node 24 · TypeScript 5.9 · Express 5 · PostgreSQL + Drizzle · Zod · Orval codegen · React 19 + Vite + wouter · esbuild · OpenAI (`gpt-5-mini`) for the assistant.
+pnpm workspaces · Node 24 · TypeScript 5.9 · Express 5 · PostgreSQL + Drizzle · Zod · Orval codegen · React 19 + Vite + wouter · esbuild · Gemini (`gemini-2.5-flash`) for the assistant.
 
 ## Where things live
 
@@ -51,7 +54,7 @@ pnpm workspaces · Node 24 · TypeScript 5.9 · Express 5 · PostgreSQL + Drizzl
 |---|---|
 | Product catalog (54 real products, INR, specs, price sources) | `artifacts/api-server/src/data/catalog.ts` |
 | Assistant prompt, defaults, empathy stages | `artifacts/api-server/src/lib/assistant-behavior.ts` |
-| Chat endpoint (OpenAI call, product picks, logging) | `artifacts/api-server/src/routes/shop.ts` |
+| Chat endpoint (Gemini call, product picks, logging) | `artifacts/api-server/src/routes/shop.ts` |
 | Admin settings API + password check | `routes/assistant-settings.ts`, `lib/admin-auth.ts` |
 | Saved chats / test sessions API | `routes/chat-sessions.ts`, `lib/chat-log.ts` |
 | Icecat photo lookup | `lib/icecat.ts` |
@@ -125,8 +128,8 @@ From 5 student interviews + a JTBD list (in the owner's files): students set a f
 
 ## Open items / next steps
 
-- After deploying, run `/admin` → **Ratings, reviews and colours** once (uses the OpenAI key, about $1–2).
-- Real token streaming from OpenAI is not implemented; replies are revealed word by word after they arrive.
+- After deploying, run `/admin` → **Ratings, reviews and colours** once (uses Gemini web search).
+- Real token streaming from Gemini is not implemented; replies are revealed word by word after they arrive.
 
 - **Icecat**: on the first live run, 0 of 5 products got photos. Check Render logs for lines starting `Icecat:` to see why (not found vs connection). Product codes may need changing to Icecat's MPNs.
 - More products were planned (flagship phones, laptops ₹30k–₹80k, tablets, over-ear headphones, smartwatches, power banks) from Smartprix/91mobiles pages.

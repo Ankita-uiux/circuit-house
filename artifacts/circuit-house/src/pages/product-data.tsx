@@ -9,7 +9,7 @@ type Status = {
 
 /**
  * Admin: fetch real star ratings, review counts, colours and MRP for the
- * catalog from the web, once. Uses the OpenAI key, so it only runs when asked.
+ * catalog from the web, once. Uses the Gemini key, so it only runs when asked.
  */
 export default function ProductData({ password }: { password: string }) {
   const headers = password ? { 'x-admin-password': password } : undefined;
@@ -54,7 +54,7 @@ export default function ProductData({ password }: { password: string }) {
         <div><div className="admin-section-kicker">Store data</div><h2 id="product-data-title">Ratings, reviews and colours</h2></div>
       </div>
       <p className="admin-help">
-        Looks up each product’s real star rating, number of ratings, colours and MRP on Indian store listings and saves them. Products show nothing when no real data is found. This uses web search on your OpenAI key: about one search per product (roughly $1–2 for the whole catalog), so run it once, not every day.
+        Looks up each product’s real star rating, number of ratings, colours and MRP on Indian store listings and saves them. Products show nothing when no real data is found. This uses Gemini web search, so run it once, not every day.
       </p>
       {status && (
         <p className="admin-help" data-testid="text-enrichment-status">

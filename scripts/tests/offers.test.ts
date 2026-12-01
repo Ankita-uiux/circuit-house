@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BANK_QUESTION, isOfferQuestion, officialBankUrl, validateBenefits, offerProducts, offerReply, lookupOffers, type BankBenefit } from '../../artifacts/api-server/src/lib/offers';
 import { EMPTY_STATE } from '../../artifacts/api-server/src/lib/conversation-state';
-import type OpenAI from 'openai';
 
 const url = 'https://www.sbicard.com/en/faq/flexipay.page';
 const benefit: BankBenefit = { title: 'SBI Card Flexipay', details: 'Convert eligible purchases into instalments.', conditions: 'Subject to issuer approval, interest and fees.', sourceUrl: url, validFrom: null, validUntil: null, ongoing: true, scope: 'issuer', minSpend: 3000 };
@@ -45,12 +44,14 @@ test('lookup uses official search, redacts raw chat data, validates evidence and
   let searches = 0;
   let input = '';
   const mock = {
-    responses: { create: async (request: { input: string; tool_choice: string }) => {
-      searches++; input = request.input; assert.equal(request.tool_choice, 'required');
-      return { status: 'completed', output_text: 'Official issuer evidence', output: [{ type: 'web_search_call', status: 'completed' }, { type: 'message', content: [{ type: 'output_text', annotations: [{ type: 'url_citation', url }] }] }] };
-    } },
-    chat: { completions: { create: async () => ({ choices: [{ message: { content: JSON.stringify({ benefits: [benefit] }) } }] }) } },
-  } as unknown as OpenAI;
+    provider: 'gemini', model: 'gemini-2.5-flash', client: { models: { generateContent: async (request: { contents: unknown; config: { tools?: unknown[] } }) => {
+      if (request.config.tools) {
+        searches++; input = String(request.contents);
+        return { text: 'Official issuer evidence', candidates: [{ groundingMetadata: { groundingChunks: [{ web: { uri: url } }] } }] };
+      }
+      return { text: JSON.stringify({ benefits: [benefit] }) };
+    } } },
+  } as Parameters<typeof lookupOffers>[0];
   const first = await lookupOffers(mock, 'SBI EMI, my name is Private Person and my card is 4111111111111111', product);
   assert.equal(first.status, 'used'); assert.equal(first.benefits.length, 1);
   assert.doesNotMatch(input, /Private Person|4111111111111111/);
@@ -59,6 +60,6 @@ test('lookup uses official search, redacts raw chat data, validates evidence and
   assert.equal(searches, 1);
 });
 test('failed research returns unavailable, never an invented fallback benefit', async () => {
-  const mock = { responses: { create: async () => { throw new Error('timeout'); } } } as unknown as OpenAI;
+  const mock = { provider: 'gemini', model: 'gemini-2.5-flash', client: { models: { generateContent: async () => { throw new Error('timeout'); } } } } as Parameters<typeof lookupOffers>[0];
   assert.deepEqual(await lookupOffers(mock, 'Axis offers', product), { status: 'unavailable', checkedAt: null, benefits: [] });
 });

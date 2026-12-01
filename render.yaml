@@ -13,7 +13,9 @@ services:
         value: "24"
       - key: DATABASE_URL
         sync: false
-      - key: OPENAI_API_KEY
+      - key: AI_PROVIDER
+        value: "gemini"
+      - key: AI_API_KEY
         sync: false
       - key: ADMIN_PASSWORD
         sync: false

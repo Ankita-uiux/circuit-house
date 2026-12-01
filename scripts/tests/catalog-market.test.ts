@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { catalog } from '../../artifacts/api-server/src/data/catalog';
 import { searchCatalog } from '../../lib/catalog-search';
-import { extractMarketResult, sourceUrl, lookupMarket, type MarketResult } from '../../artifacts/api-server/src/lib/market-search';
+import { sourceUrl, lookupMarket, type MarketResult } from '../../artifacts/api-server/src/lib/market-search';
 import { marketProductFromEvidence, marketProductPhoto } from '../../artifacts/api-server/src/lib/market-products';
 
 const source = { title:'Sony Alpha ILCE-7M4M camera lens kit', url:'https://shopatsc.com/products/ilce-7m4m-bq-in5' };
@@ -39,12 +39,12 @@ test('only HTTPS citations from real retailer/manufacturer hosts are accepted',(
   for(const url of ['http://amazon.in/p','https://amazon.in.evil.example/p','https://user:pass@amazon.in/p','https://127.0.0.1/p','javascript:alert(1)'])assert.equal(sourceUrl(url),null);
 });
 
-test('market status requires completed search, completed response and actual citations',()=>{
-  assert.equal(extractMarketResult({status:'completed',output:[]}).status,'not-needed');
-  assert.equal(extractMarketResult({status:'incomplete',output:[{type:'web_search_call',status:'completed'}]}).status,'unavailable');
-  assert.equal(extractMarketResult({status:'completed',output_text:'Unverified price',output:[{type:'web_search_call',status:'completed'}]}).status,'unavailable');
-  const result=extractMarketResult({status:'completed',output_text:evidence.evidence,output:[{type:'web_search_call',status:'completed'},{type:'message',content:[{type:'output_text',annotations:[{type:'url_citation',...source},{type:'url_citation',...source}]}]}]},new Date(evidence.checkedAt!));
-  assert.equal(result.status,'used');assert.equal(result.sources.length,1);assert.equal(result.checkedAt,new Date(evidence.checkedAt!).toISOString());
+test('market status requires grounded evidence and accepted citations',async()=>{
+  const noSources={provider:'gemini',model:'gemini-2.5-flash',client:{models:{generateContent:async()=>({text:'Unverified price',candidates:[]})}}};
+  assert.equal((await lookupMarket(noSources as Parameters<typeof lookupMarket>[0],'Osmo current price',[],[])).status,'unavailable');
+  const grounded={provider:'gemini',model:'gemini-2.5-flash',client:{models:{generateContent:async()=>({text:evidence.evidence,candidates:[{groundingMetadata:{groundingChunks:[{web:{title:source.title,uri:source.url}},{web:{title:source.title,uri:source.url}}]}}]})}}};
+  const result=await lookupMarket(grounded as Parameters<typeof lookupMarket>[0],'Osmo current price',[],[]);
+  assert.equal(result.status,'used');assert.equal(result.sources.length,1);assert.ok(result.checkedAt);
 });
 
 test('a sourced outside-catalog listing becomes a stable, cart-compatible product snapshot',()=>{
@@ -68,13 +68,18 @@ test('unsupported external products, invented prices and missing sources are rej
   }
 });
 
-test('web search uses the existing model, India location, domain filters and a bounded timeout',async()=>{
-  let seen:any,options:any;
-  const client={responses:{create:async(input:any,config:any)=>{seen=input;options=config;return {status:'completed',output:[]}}}};
+test('web search uses Gemini grounding with a bounded timeout',async()=>{
+  let seen:any;
+  const client = {
+    provider: 'gemini', model: 'gemini-2.5-flash',
+    client: { models: { generateContent: async (input: any) => {
+      seen = input;
+      return { text: evidence.evidence, candidates: [{ groundingMetadata: { groundingChunks: [{ web: { title: source.title, uri: source.url } }] } }] };
+    } } },
+  };
   await lookupMarket(client as Parameters<typeof lookupMarket>[0],'Osmo current price',[],catalog.map(p=>p.name));
-  assert.equal(seen.model,'gpt-5-mini');assert.equal(seen.store,false);assert.equal(seen.tools[0].user_location.country,'IN');
-  assert.equal(seen.tool_choice,'required');
-  assert.ok(seen.tools[0].filters.allowed_domains.includes('flipkart.com'));assert.equal(options.maxRetries,0);assert.equal(options.timeout,25000);
+  assert.equal(seen.model,'gemini-2.5-flash');
+  assert.ok(seen.config.tools[0].googleSearch);assert.equal(seen.config.httpOptions.timeout,45000);
 });
 
 test('external photo comes from product-page metadata, never a model URL',async()=>{

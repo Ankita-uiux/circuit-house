@@ -1,4 +1,4 @@
-import type OpenAI from "openai";
+import { generateAIJson, type AIClient } from "./ai-provider";
 
 /**
  * What the assistant knows so far in one conversation. Updated after every
@@ -158,32 +158,16 @@ Rules:
 
 /** Updates the state with a small, fast model call; keeps the old state if that fails. */
 export async function updateConversationState(
-  openai: OpenAI,
+  client: AIClient,
   previous: ConversationState,
   input: { message: string; lastAssistant: string | null; quote: string | null },
 ): Promise<StateUpdate> {
-  const completion = await openai.chat.completions.create(
-    {
-      model: "gpt-5-mini",
-      reasoning_effort: "minimal",
-      response_format: { type: "json_schema", json_schema: { name: "conversation_state", strict: true, schema: STATE_SCHEMA as unknown as Record<string, unknown> } },
-      messages: [
-        { role: "system", content: STATE_INSTRUCTIONS },
-        {
-          role: "user",
-          content: JSON.stringify({
-            previousState: { ...stateForModel(previous), items_in_bag: previous.items_in_bag.map((item) => item.name) },
-            assistantLastReply: input.lastAssistant?.slice(0, 1500) ?? null,
-            quotedEarlierMessage: input.quote?.slice(0, 1000) ?? null,
-            latestShopperMessage: input.message,
-          }),
-        },
-      ],
-    },
-    { timeout: 15000, maxRetries: 0 },
-  );
-  const raw = completion.choices[0]?.message.content;
-  if (!raw) throw new Error("State update returned nothing.");
+  const raw = await generateAIJson(client, STATE_INSTRUCTIONS, {
+    previousState: { ...stateForModel(previous), items_in_bag: previous.items_in_bag.map((item) => item.name) },
+    assistantLastReply: input.lastAssistant?.slice(0, 1500) ?? null,
+    quotedEarlierMessage: input.quote?.slice(0, 1000) ?? null,
+    latestShopperMessage: input.message,
+  }, STATE_SCHEMA as unknown as Record<string, unknown>);
   const result = JSON.parse(raw) as Record<string, unknown>;
   const intents: MessageIntent[] = ["shopping", "store-service", "off-topic", "human", "small-talk"];
   const next = normalizeState({

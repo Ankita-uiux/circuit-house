@@ -4,7 +4,6 @@ import {
   GetShoppingAssistantReplyResponse,
   ListProductsResponse,
 } from "@workspace/api-zod";
-import OpenAI from "openai";
 import {
   buildAssistantSystemPrompt,
   getAssistantBehaviorSettings,
@@ -20,6 +19,7 @@ import { enrichmentFor } from "../lib/product-enrichment";
 import { allowedProducts, overBudgetBy, sanitizeReply } from "../lib/reply-filters";
 import { isPin, storeServiceContext } from "../lib/store-services";
 import { isOfferQuestion, offerProducts, offerReply, lookupOffers, type OfferResearch } from "../lib/offers";
+import { createAIClient, generateAIJson, isAIConfigured } from "../lib/ai-provider";
 
 const router: IRouter = Router();
 
@@ -195,15 +195,15 @@ router.post("/shop/assistant/reply", async (req, res): Promise<void> => {
     }
   }
 
-  if (!process.env.OPENAI_API_KEY) {
-    req.log.error("OPENAI_API_KEY is not configured");
-    if (sessionId) await logMessage(sessionId, "error", "The shopping assistant is not configured (no OpenAI key).").catch(() => undefined);
+  if (!isAIConfigured()) {
+    req.log.error("No AI provider key is configured");
+    if (sessionId) await logMessage(sessionId, "error", "The shopping assistant is not configured (no AI provider key).").catch(() => undefined);
     res.status(502).json({ error: "The shopping assistant is not configured." });
     return;
   }
 
   try {
-    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const client = createAIClient();
     const { message, quote } = parsed.data;
     const behaviorSettings = await getAssistantBehaviorSettings();
     // Full saved history for this conversation (the client's short history is only a fallback).
@@ -222,7 +222,7 @@ router.post("/shop/assistant/reply", async (req, res): Promise<void> => {
     const lastAssistant = [...history].reverse().find((turn) => turn.role === "assistant")?.content ?? null;
     let update: StateUpdate;
     try {
-      update = await updateConversationState(openai, state, { message, lastAssistant, quote: quote ?? null });
+      update = await updateConversationState(client, state, { message, lastAssistant, quote: quote ?? null });
     } catch (error) {
       req.log.warn({ error: String(error) }, "State update failed; keeping the previous state");
       update = { state, intent: "shopping", interpretation: "" };
@@ -269,7 +269,7 @@ router.post("/shop/assistant/reply", async (req, res): Promise<void> => {
       if (selectedOffers.length === 1) state.last_discussed = { category: selectedOffers[0].category, products: [selectedOffers[0].id] };
       const research: OfferResearch = selectedOffers.length > 1 || !bankSpecified
         ? { status: 'not-needed', checkedAt: null, benefits: [] }
-        : await lookupOffers(openai, bankMessage, selectedOffers[0] ?? null);
+        : await lookupOffers(client, bankMessage, selectedOffers[0] ?? null);
       await finish(offerReply(selectedOffers, research, !bankSpecified), [], noMarket, '', 'reply', { offerResearch: research });
       return;
     }
@@ -306,7 +306,7 @@ router.post("/shop/assistant/reply", async (req, res): Promise<void> => {
     let market: MarketResult = noMarket;
     if (!isService && !isCompare && update.intent === "shopping") {
       try {
-        market = await lookupMarket(openai, message, history, catalog.map((product) => product.name));
+        market = await lookupMarket(client, message, history, catalog.map((product) => product.name));
       } catch (error) {
         req.log.warn({ error: String(error) }, "Market lookup unavailable; continuing with catalog evidence");
         market = { status: "unavailable", checkedAt: null, sources: [], evidence: "" };
@@ -319,14 +319,7 @@ router.post("/shop/assistant/reply", async (req, res): Promise<void> => {
     const sessionForModel = allowedSession.map(({ id, name, brand, category, price, description, specs }) => ({
       id, name, brand, category, priceInr: price, description, specs, overBudgetBy: overBudgetBy(state, price),
     }));
-    const completion = await openai.chat.completions.create({
-      model: "gpt-5-mini",
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "circuit_house_recommendation",
-          strict: true,
-          schema: {
+    const recommendationSchema = {
             type: "object",
             properties: {
               reply: { type: "string" },
@@ -375,17 +368,10 @@ router.post("/shop/assistant/reply", async (req, res): Promise<void> => {
             },
             required: ["reply", "productIds", "externalProducts", "options", "productNotes", "comparison", "cartAddId", "handover", "handoverReason"],
             additionalProperties: false,
-          },
-        },
-      },
-      messages: [
-        { role: "system", content: buildAssistantSystemPrompt(behaviorSettings) },
-        { role: "system", content: CONVERSATION_STATE_RULES },
-        { role: "system", content: OFFER_RULES },
-        ...history.map((turn) => ({ role: turn.role, content: turn.content })),
-        {
-          role: "user",
-          content: JSON.stringify({
+          };
+    const raw = await generateAIJson(client,
+      `${buildAssistantSystemPrompt(behaviorSettings)}\n\n${CONVERSATION_STATE_RULES}\n\n${OFFER_RULES}`,
+      {
             latestMessage: message,
             quotedEarlierMessage: quote ?? null,
             conversationState: stateForModel(state),
@@ -399,12 +385,7 @@ router.post("/shop/assistant/reply", async (req, res): Promise<void> => {
               ? { instruction: "The shopper tapped Compare all. Fill comparison for exactly these products, in this order, with rows that matter for their use (Price, Processor/Chip, RAM, Storage, Display, Battery, Best for, etc.), bold (meetsRequirement) the values that meet their requirements, and write ONE line naming the best fit for their use and budget. Return no productIds.", products: compareProducts.map(({ id, name, brand, price, specs, description, rating, reviewCount }) => ({ id, name, brand, priceInr: price, specs, description, rating, reviewCount })) }
               : null,
             storeServices,
-          }),
-        },
-      ],
-    });
-    const raw = completion.choices[0]?.message.content;
-    if (!raw) throw new Error("The recommendation model returned an empty response.");
+      }, recommendationSchema, history);
 
     const result = JSON.parse(raw) as { reply?: unknown; productIds?: unknown; externalProducts?: unknown; options?: unknown; productNotes?: unknown; comparison?: unknown; cartAddId?: unknown; handover?: unknown; handoverReason?: unknown };
     const options = (Array.isArray(result.options) ? result.options : [])

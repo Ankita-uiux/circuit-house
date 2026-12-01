@@ -112,7 +112,7 @@ router.get("/shop/exchange", (req, res): void => {
   res.json(exchangeEstimate(model));
 });
 
-/** Admin: look up real ratings, review counts, colours and MRP for the catalog on the web (uses the OpenAI key). */
+/** Admin: look up real ratings, review counts, colours and MRP for the catalog on the web (uses Gemini). */
 router.get("/shop/admin/enrichment", requireAdmin, (_req, res): void => {
   res.json({ ...enrichmentStatus(), catalogSize: catalog.length });
 });
